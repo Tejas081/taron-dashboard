@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team Hub</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --ink:#111318;--paper:#f7f5f0;--card:#fff;--line:#e4e0d6;--muted:#6b6f76;
+    --accent:#1f6f5c;--accent-soft:#e4f0ec;--warn:#b4541f;--warn-soft:#f6e7dd;
+    --violet:#4b3f8f;--violet-soft:#ece9f7;--blue:#1a5fb4;--blue-soft:#e2ecf8;
+    --shadow:0 1px 2px rgba(17,19,24,.04),0 8px 24px rgba(17,19,24,.06);--r:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
+  h1,h2,h3{margin:0;letter-spacing:-.02em}
+  a{color:var(--accent)}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  button:disabled{opacity:.5;cursor:default}
+  input,select,textarea{font-family:inherit;font-size:14px}
+  .screen{display:none}
+  .center{min-height:100vh;align-items:center;justify-content:center;padding:24px}
+  .screen.on{display:block}
+  .center.on{display:flex}
+  .login-card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);width:100%;max-width:440px;padding:36px}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .logo{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px}
+  .brand b{font-size:19px;letter-spacing:-.03em}
+  .sub{color:var(--muted);font-size:13px;margin:2px 0 22px;line-height:1.5}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+  .field input,.field select,.field textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fbfaf7;outline:none}
+  .field textarea{min-height:80px;resize:vertical}
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+  .btn{width:100%;padding:12px;border-radius:10px;background:var(--ink);color:#fff;font-weight:600;font-size:14px}
+  .btn:hover{opacity:.9}
+  .err{color:var(--warn);font-size:12.5px;margin-top:8px;min-height:16px;line-height:1.5}
+  .ok{color:var(--accent);font-size:12.5px;margin-top:8px;line-height:1.5}
+  .note{font-size:12px;color:var(--muted);line-height:1.7;background:#fbfaf7;border:1px dashed var(--line);border-radius:10px;padding:12px;margin-top:16px}
+  .switch{font-size:12.5px;color:var(--muted);margin-top:14px;text-align:center}
+  .switch a{cursor:pointer;font-weight:600}
+
+  #app{min-height:100vh}
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(247,245,240,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:12px 22px;gap:10px;flex-wrap:wrap}
+  .topbar .brand b{font-size:16px}
+  .who{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .pill{font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+  .pill.owner,.pill.lead{background:var(--accent-soft);color:var(--accent)}
+  .pill.developer,.pill.member{background:var(--violet-soft);color:var(--violet)}
+  .pill.intern,.pill.viewer{background:var(--warn-soft);color:var(--warn)}
+  .pill.off{background:#eee;color:#888}
+  .avatar{width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px;flex-shrink:0}
+  .link{font-size:13px;color:var(--muted);font-weight:600}.link:hover{color:var(--ink)}
+
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 22px 80px}
+  .tabs{display:flex;gap:6px;margin-bottom:22px;flex-wrap:wrap}
+  .tab{padding:8px 14px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted);border:1px solid transparent}
+  .tab.active{background:var(--card);color:var(--ink);border-color:var(--line);box-shadow:var(--shadow)}
+
+  .grid{display:grid;gap:16px}.stats{grid-template-columns:repeat(4,1fr)}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow)}
+  .stat .n{font-size:26px;font-weight:800;letter-spacing:-.03em}.stat .l{font-size:12px;color:var(--muted);margin-top:2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:20px;min-width:0}
+  .card h3{font-size:15px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .cols{grid-template-columns:2fr 1fr;align-items:start}
+  .half{grid-template-columns:1fr 1fr;align-items:start}
+  .cards{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .board.five{grid-template-columns:repeat(5,1fr)}
+  .col{background:#fbfaf7;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:120px;min-width:0}
+  .col h4{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;justify-content:space-between}
+  .task{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .task .t{font-size:13.5px;font-weight:600;margin-bottom:5px;word-break:break-word}
+  .task .d{font-size:12px;color:var(--muted);margin-bottom:6px;white-space:pre-wrap}
+  .task .m{font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+  .proj{display:inline-block;font-size:10.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:2px 7px;border-radius:6px;margin-bottom:6px}
+  .prio-high{color:var(--warn);font-weight:700}
+  select.mini{font-size:11.5px;border:1px solid var(--line);border-radius:6px;padding:3px 5px;background:#fff}
+  .badge{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px}
+  .badge.todo{background:#eee;color:#777}.badge.progress{background:var(--blue-soft);color:var(--blue)}.badge.done{background:var(--accent-soft);color:var(--accent)}
+  .x{color:var(--warn);font-weight:700;cursor:pointer;font-size:12px}
+
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:10px 8px;font-size:13px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .tablewrap{overflow-x:auto}
+  .tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap}
+  .tag.on{background:var(--accent-soft);color:var(--accent)}.tag.off{background:#eee;color:#888}.tag.pending{background:var(--warn-soft);color:var(--warn)}.tag.blue{background:var(--blue-soft);color:var(--blue)}
+
+  .file{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)}.file:last-child{border:none}
+  .fic{width:34px;height:34px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:11px;font-weight:800;flex-shrink:0}
+  .file .fn{font-size:13px;font-weight:600;word-break:break-all}.file .fm{font-size:11px;color:var(--muted)}
+  .file .acts{margin-left:auto;display:flex;gap:10px;align-items:center;flex-shrink:0}
+  .act{font-size:12px;font-weight:600;color:var(--accent)}
+  .drop{border:1.5px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--muted);font-size:13px;cursor:pointer;background:#fbfaf7;display:block}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--accent)}
+  .integ{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.integ:last-child{border:none}
+  .ic{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;flex-shrink:0}
+  .connect{margin-left:auto;padding:7px 14px;border-radius:8px;border:1px solid var(--line);font-size:12px;font-weight:600;background:#fff;white-space:nowrap}
+  .connect.done{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .mtg{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:11px;margin-bottom:10px;background:#fbfaf7;flex-wrap:wrap}
+  .mtg .time{font-size:12px;font-weight:700;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 9px;text-align:center;min-width:64px}
+  .jn{margin-left:auto;padding:8px 15px;border-radius:8px;background:var(--accent);color:#fff;font-size:12px;font-weight:700}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .addbtn{padding:9px 15px;border-radius:9px;background:var(--ink);color:#fff;font-size:13px;font-weight:600;white-space:nowrap}
+  .ghost{padding:8px 13px;border-radius:9px;border:1px solid var(--line);background:#fff;font-size:12.5px;font-weight:600;white-space:nowrap}
+  .ghost.danger{color:var(--warn)}
+  .muted{color:var(--muted);font-size:12.5px}
+  .att-in{background:var(--accent)!important;color:#fff;border-color:var(--accent)!important}
+  .att-out{background:var(--warn-soft)!important;color:var(--warn)}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}.dot.in{background:var(--accent)}.dot.out{background:#ccc}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{font-size:11px;padding:3px 8px;border-radius:6px;background:#f1efe9;color:var(--ink)}
+  .chip b{font-weight:700;color:var(--muted);text-transform:uppercase;font-size:9.5px;margin-left:4px}
+  .section-t{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 8px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .filters select,.filters input{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12.5px}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(17,19,24,.4);display:none;align-items:flex-start;justify-content:center;z-index:60;padding:40px 20px;overflow:auto}
+  .modal{background:var(--card);border-radius:16px;padding:24px;width:100%;max-width:460px;box-shadow:var(--shadow);position:relative}
+  .modal.wide{max-width:880px}
+  .modal h3{margin-bottom:16px;padding-right:30px}.modal .btn{margin-top:6px}
+  .modal .close{position:absolute;top:16px;right:18px;font-size:20px;color:var(--muted)}
+
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:90;box-shadow:var(--shadow);display:none;max-width:90vw}
+  .toast.bad{background:var(--warn)}
+  .sync{position:fixed;bottom:14px;right:14px;font-size:11px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;box-shadow:var(--shadow);z-index:50}
+  .sync b{color:var(--accent)}
+
+  .chat{display:flex;flex-direction:column;gap:10px;max-height:56vh;overflow:auto;padding:4px 2px 10px}
+  .bubble{padding:10px 13px;border-radius:12px;font-size:13.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-width:88%}
+  .bubble.user{align-self:flex-end;background:var(--ink);color:#fff}
+  .bubble.assistant{align-self:flex-start;background:#f1efe9}
+  .bubble.err{align-self:flex-start;background:var(--warn-soft);color:var(--warn)}
+  .chatbar{display:flex;gap:8px;margin-top:10px}
+  .chatbar textarea{flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-height:46px;resize:vertical;background:#fbfaf7}
+  .quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .quick button{font-size:12px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:#fff}
+  @media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}.cols,.half{grid-template-columns:1fr}.board,.board.five{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- ===== ONE-TIME CONNECTION SCREEN (only if the keys below are empty) ===== -->
+<div id="setup" class="screen center">
+  <div class="login-card">
+    <div class="brand"><div class="logo">H</div><b>Connect Team Hub</b></div>
+    <div class="sub">Paste your Supabase <b>Project URL</b> and <b>anon public key</b> (Supabase → Project Settings → API). This saves them in this browser only. To make it work for everyone, paste them into the CONFIG block inside index.html (see the readme).</div>
+    <div class="field"><label>Project URL</label><input id="su_url" placeholder="https://xxxx.supabase.co"></div>
+    <div class="field"><label>anon public key</label><input id="su_key" placeholder="eyJhbGciOi..."></div>
+    <button class="btn" onclick="saveSetup()">Connect</button>
+    <div class="err" id="suErr"></div>
+  </div>
+</div>
+
+<!-- ===== SIGN IN / CREATE ACCOUNT ===== -->
+<div id="auth" class="screen center">
+  <div class="login-card">
+    <div class="brand"><div class="logo">H</div><b id="authTitle">Team Hub</b></div>
+    <div class="sub" id="authSub">Projects, clients, tasks &amp; files for your team</div>
+    <div class="field" id="f_name" style="display:none"><label>Your name</label><input id="a_name" placeholder="Your full name"></div>
+    <div class="field"><label>Email</label><input id="a_email" placeholder="you@company.com" autocomplete="username"></div>
+    <div class="field" id="f_pass"><label>Password</label><input id="a_pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+    <button class="btn" id="authBtn" onclick="authSubmit()">Sign in</button>
+    <div class="err" id="authErr"></div>
+    <div class="switch" id="authSwitch"></div>
+  </div>
+</div>
+
+<div id="disabled" class="screen center">
+  <div class="login-card"><b>Your account is not active.</b>
+    <p class="muted" style="margin-top:8px">The owner has disabled this login, or it was not set up correctly. Ask the owner to check Team.</p>
+    <button class="btn" style="margin-top:12px" onclick="logout()">Back to sign in</button></div>
+</div>
+
+<div id="loading" class="screen center on"><div class="muted">Loading…</div></div>
+
+<!-- ===== APP ===== -->
+<div id="app" class="screen">
+  <div class="topbar">
+    <div class="brand"><div class="logo">H</div><b>Team Hub</b></div>
+    <div class="who">
+      <button class="ghost" id="attBtn" onclick="toggleAttendance()"></button>
+      <span class="pill" id="rolePill"></span>
+      <div class="avatar" id="avatar"></div>
+      <span id="uname" style="font-size:13px;font-weight:600"></span>
+      <button class="link" onclick="logout()">Log out</button>
+    </div>
+  </div>
+  <div class="wrap"><div class="tabs" id="tabs"></div><div id="view"></div></div>
+</div>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+<div class="sync" id="syncStatus" style="display:none"></div>
+
+<script>
+/* ============================================================
+   CONFIG — paste your Supabase Project URL and anon public key.
+   (Supabase → Project Settings → API). The anon key is meant to
+   be public: the database security rules protect your data.
+   ============================================================ */
+const CONFIG = {
+  SUPABASE_URL: "",
+  SUPABASE_ANON_KEY: ""
+};
+
+const ANTHROPIC_SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.20.0/+esm";
+const MAX_FILE = 50 * 1024 * 1024;
+
+/* ---------------- state ---------------- */
+let sb = null, ME = null, CURRENT = "", AUTH_MODE = "signin";
+const S = { profiles:[], projects:[], members:[], tasks:[], files:[], meetings:[], finance:[], clients:[], deals:[],
+  invites:[], upcoming:[], attNow:[], attToday:[], activity:[], integ:{}, myAtt:null };
+const UI = { boardProject:"", boardMine:false, filesProject:"", aiProvider:"", aiHistory:[], ghRepo:"" };
+
+/* ---------------- small helpers ---------------- */
+const $ = id => document.getElementById(id);
+function val(id){ const e=$(id); return e ? String(e.value).trim() : ""; }
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function show(id){ document.querySelectorAll(".screen").forEach(s => s.classList.remove("on")); $(id).classList.add("on"); }
+let toastT; function toast(msg, bad){ const t=$("toast"); t.textContent=msg; t.className="toast"+(bad?" bad":""); t.style.display="block"; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display="none", bad?6000:3000); }
+function fmtDate(d){ if(!d) return "—"; return new Date(d).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }
+function fmtDay(d){ if(!d) return ""; return new Date(d+"T00:00:00").toLocaleDateString('en-IN',{day:'2-digit',month:'short'}); }
+function fmtSize(b){ if(b<1024) return b+" B"; if(b<1048576) return (b/1024).toFixed(0)+" KB"; return (b/1048576).toFixed(1)+" MB"; }
+function initials(n){ return (n||"?").split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase(); }
+function nameOf(uid){ const p=S.profiles.find(x=>x.id===uid); return p ? (p.name||p.email) : "—"; }
+function projName(pid){ const p=S.projects.find(x=>x.id===pid); return p ? p.name : "Personal"; }
+function clientName(cid){ const c=S.clients.find(x=>x.id===cid); return c ? c.name : ""; }
+function isOwner(){ return ME && ME.role==="owner"; }
+function myRole(pid){ if(isOwner()) return "owner"; const m=S.members.find(x=>x.project_id===pid && x.user_id===ME.id); return m ? m.role : null; }
+function canManage(pid){ const r=myRole(pid); return r==="owner" || r==="lead"; }
+function canContribute(pid){ const r=myRole(pid); return r==="owner" || r==="lead" || r==="member"; }
+function manageableProjects(){ return S.projects.filter(p=>canManage(p.id)); }
+function contribProjects(){ return S.projects.filter(p=>canContribute(p.id)); }
+function membersOf(pid){ return S.members.filter(m=>m.project_id===pid); }
+function friendly(err){ const m = (err && (err.message||err.error_description||err)) + "";
+  if(/row-level security|permission denied/i.test(m)) return "You don't have permission to do that.";
+  return m; }
+async function log(action){ try{ await sb.from("activity").insert({action}); }catch(e){} }
+function setSync(t, ok){ const e=$("syncStatus"); e.style.display="block"; e.innerHTML = ok ? `<b>●</b>&nbsp;${esc(t)}` : `●&nbsp;${esc(t)}`; }
+
+/* ---------------- modal ---------------- */
+function openModal(html, wide){ const m=$("modal"); m.className="modal"+(wide?" wide":""); m.innerHTML=`<button class="close" onclick="closeModal()">×</button>`+html; $("modalBg").style.display="flex"; }
+function closeModal(){ $("modalBg").style.display="none"; $("modal").innerHTML=""; }
+$("modalBg").addEventListener("mousedown", e => { if(e.target.id==="modalBg") closeModal(); });
+
+/* ================= BOOT ================= */
+function cfg(){ return { url: CONFIG.SUPABASE_URL || localStorage.getItem("th_url") || "", key: CONFIG.SUPABASE_ANON_KEY || localStorage.getItem("th_key") || "" }; }
+function saveSetup(){
+  const url=val("su_url").replace(/\/+$/,""), key=val("su_key");
+  if(!/^https:\/\/.+/.test(url) || key.length<20){ $("suErr").textContent="Check the URL (starts with https://) and the key."; return; }
+  localStorage.setItem("th_url",url); localStorage.setItem("th_key",key); boot();
+}
+
+async function boot(){
+  const {url,key}=cfg();
+  if(!url || !key){ show("setup"); return; }
+  if(!window.supabase){ $("loading").innerHTML='<div class="login-card"><b>Could not load the app library.</b><p class="muted">Check your internet connection and refresh.</p></div>'; show("loading"); return; }
+  sb = window.supabase.createClient(url, key);
+  sb.auth.onAuthStateChange((ev) => {
+    if(ev==="PASSWORD_RECOVERY") setTimeout(openNewPassword, 300);
+  });
+  const { data:{ session } } = await sb.auth.getSession();
+  if(session) await enterApp(); else await showAuth();
+}
+
+/* ================= AUTH ================= */
+async function showAuth(mode){
+  let setupDone = true;
+  try{ const { data, error } = await sb.rpc("setup_done"); if(error) throw error; setupDone = !!data; }
+  catch(e){ show("auth"); $("authErr").textContent = "Can't reach the database. Did you run supabase-setup.sql? ("+friendly(e)+")"; return; }
+  AUTH_MODE = mode || (setupDone ? "signin" : "owner");
+  const M = {
+    owner:  { t:"Create the owner account", s:"First-time setup. This account becomes the owner and can add everyone else.", b:"Create owner account", name:true, pass:true },
+    signin: { t:"Team Hub", s:"Projects, clients, tasks &amp; files for your team", b:"Sign in", name:false, pass:true },
+    signup: { t:"Create your account", s:"Only for people the owner has added in Team. Use the same email the owner used.", b:"Create account", name:true, pass:true },
+    forgot: { t:"Reset password", s:"We'll email you a link to set a new password.", b:"Send reset link", name:false, pass:false }
+  }[AUTH_MODE];
+  $("authTitle").textContent=M.t; $("authSub").innerHTML=M.s; $("authBtn").textContent=M.b;
+  $("f_name").style.display=M.name?"block":"none"; $("f_pass").style.display=M.pass?"block":"none";
+  $("a_pass").autocomplete = AUTH_MODE==="signin" ? "current-password" : "new-password";
+  $("authErr").textContent=""; $("authErr").className="err";
+  $("authSwitch").innerHTML = AUTH_MODE==="owner" ? "" :
+    AUTH_MODE==="signin" ? `<a onclick="showAuth('signup')">Added by the owner? Create your account</a> · <a onclick="showAuth('forgot')">Forgot password</a>`
+    : `<a onclick="showAuth('signin')">Back to sign in</a>`;
+  show("auth");
+}
+
+async function authSubmit(){
+  const email=val("a_email").toLowerCase(), pass=$("a_pass").value, name=val("a_name");
+  const err=$("authErr"); err.className="err"; err.textContent="";
+  if(!email){ err.textContent="Enter your email."; return; }
+  $("authBtn").disabled=true;
+  try{
+    if(AUTH_MODE==="forgot"){
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      if(error) throw error; err.className="ok"; err.textContent="If that email has an account, a reset link is on its way.";
+    } else if(AUTH_MODE==="signin"){
+      const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+      if(error) throw error; await enterApp();
+    } else {
+      if(!name){ err.textContent="Enter your name."; return; }
+      if(pass.length<8){ err.textContent="Use a password of at least 8 characters."; return; }
+      const { data, error } = await sb.auth.signUp({ email, password: pass, options:{ data:{ name } } });
+      if(error){ if(/database error/i.test(error.message)) throw new Error("This email hasn't been added by the owner yet. Ask the owner to add you in Team first."); throw error; }
+      if(data.session) await enterApp();
+      else { err.className="ok"; err.textContent="Account created. Check your email to confirm it, then sign in."; }
+    }
+  }catch(e){ err.textContent = /invalid login/i.test(e.message||"") ? "Wrong email or password." : friendly(e); }
+  finally{ $("authBtn").disabled=false; }
+}
+$("a_pass").addEventListener("keydown", e => { if(e.key==="Enter") authSubmit(); });
+
+function openNewPassword(){
+  openModal(`<h3>Set a new password</h3>
+    <div class="field"><label>New password</label><input id="np_pass" type="password"></div>
+    <button class="btn" onclick="saveNewPassword()">Save password</button><div class="err" id="npErr"></div>`);
+}
+async function saveNewPassword(){
+  const p=$("np_pass").value; if(p.length<8){ $("npErr").textContent="At least 8 characters."; return; }
+  const { error } = await sb.auth.updateUser({ password:p });
+  if(error){ $("npErr").textContent=friendly(error); return; }
+  closeModal(); toast("Password updated."); if(!ME) enterApp();
+}
+
+async function logout(){
+  if(ME) await log("Logged out");
+  stopRealtime(); await sb.auth.signOut(); ME=null; UI.aiHistory=[];
+  $("a_pass").value=""; $("syncStatus").style.display="none"; showAuth("signin");
+}
+
+/* ================= ENTER APP & DATA ================= */
+async function enterApp(){
+  show("loading");
+  const { data:{ user } } = await sb.auth.getUser();
+  if(!user){ return showAuth(); }
+  const { data:p } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  if(!p || !p.active){ show("disabled"); return; }
+  ME = p;
+  await loadAll();
+  $("rolePill").textContent=ME.role; $("rolePill").className="pill "+ME.role;
+  $("uname").textContent=ME.name||ME.email; $("avatar").textContent=initials(ME.name||ME.email);
+  updateAttBtn(); buildTabs(); show("app"); startRealtime();
+  if(!sessionStorage.getItem("th_logged_"+ME.id)){ sessionStorage.setItem("th_logged_"+ME.id,"1"); log("Logged in"); }
+}
+
+async function loadAll(){
+  const q = (t, build) => { let x = sb.from(t).select("*"); if(build) x = build(x); return x.then(r => { if(r.error) throw r.error; return r.data; }); };
+  const today = new Date(); today.setHours(0,0,0,0);
+  const jobs = {
+    profiles: q("profiles", x=>x.order("name")),
+    projects: q("projects", x=>x.order("created_at",{ascending:false})),
+    members:  q("project_members"),
+    tasks:    q("tasks", x=>x.order("created_at",{ascending:false})),
+    files:    q("files", x=>x.order("created_at",{ascending:false})),
+    meetings: q("meetings", x=>x.order("starts_at")),
+    integ:    q("user_integrations"),
+    myAtt:    q("attendance", x=>x.eq("user_id",ME.id).order("at",{ascending:false}).limit(1)),
+  };
+  if(isOwner()){
+    Object.assign(jobs, {
+      finance: q("project_finance"), clients: q("clients", x=>x.order("name")), deals: q("deals", x=>x.order("created_at",{ascending:false})),
+      invites: q("invites", x=>x.order("created_at",{ascending:false})),
+      attNow: sb.rpc("attendance_now").then(r=>{ if(r.error) throw r.error; return r.data; }),
+      attToday: q("attendance", x=>x.gte("at", today.toISOString()).order("at",{ascending:false})),
+      activity: q("activity", x=>x.order("at",{ascending:false}).limit(200)),
+    });
+  } else {
+    jobs.upcoming = sb.rpc("upcoming_public").then(r=>{ if(r.error) throw r.error; return r.data; });
+  }
+  try{
+    const keys = Object.keys(jobs); const vals = await Promise.all(Object.values(jobs));
+    keys.forEach((k,i)=>{
+      if(k==="integ"){ S.integ={}; vals[i].forEach(r=>S.integ[r.provider]=r); }
+      else if(k==="myAtt"){ S.myAtt = vals[i][0] || null; }
+      else S[k]=vals[i];
+    });
+    const fresh = S.profiles.find(x=>x.id===ME.id); if(fresh) ME = fresh;
+    setSync("live", true);
+  }catch(e){ setSync("connection problem", false); toast("Could not load data: "+friendly(e), true); }
+}
+
+let rtChannel=null, reloadT=null;
+function startRealtime(){
+  stopRealtime();
+  rtChannel = sb.channel("teamhub").on("postgres_changes", { event:"*", schema:"public" }, () => {
+    clearTimeout(reloadT); reloadT = setTimeout(async()=>{ await loadAll(); if(ME && !ME.active){ show("disabled"); return; } render(); }, 700);
+  }).subscribe();
+}
+function stopRealtime(){ if(rtChannel){ sb.removeChannel(rtChannel); rtChannel=null; } }
+async function refresh(){ await loadAll(); render(); }
+
+/* ================= ATTENDANCE ================= */
+function updateAttBtn(){ const inNow = S.myAtt && S.myAtt.kind==="in"; const b=$("attBtn");
+  b.textContent = inNow ? "● Clocked in · Clock out" : "○ Clock in"; b.className = "ghost " + (inNow?"att-in":"att-out"); }
+async function toggleAttendance(){
+  const kind = (S.myAtt && S.myAtt.kind==="in") ? "out" : "in";
+  const { data, error } = await sb.from("attendance").insert({ kind }).select().single();
+  if(error){ toast(friendly(error), true); return; }
+  S.myAtt = data; updateAttBtn(); log(kind==="in" ? "Clocked in" : "Clocked out"); toast(kind==="in"?"Clocked in.":"Clocked out.");
+  if(isOwner()) refresh();
+}
+
+/* ================= TABS ================= */
+const TABS = {
+  owner:     ["Overview","Projects","Board","Files","CRM","Team","Attendance","Activity","Meetings","AI Assistant","Integrations","Settings"],
+  developer: ["Overview","Projects","Board","Files","Upcoming","Meetings","AI Assistant","Integrations","Settings"],
+  intern:    ["Overview","Projects","Board","Files","Meetings","AI Assistant","Integrations","Settings"]
+};
+function buildTabs(){ const list=TABS[ME.role]||TABS.intern; if(!list.includes(CURRENT)) CURRENT=list[0];
+  $("tabs").innerHTML = list.map(t=>`<button class="tab ${t===CURRENT?'active':''}" onclick="go('${t}')">${t}</button>`).join(""); render(); }
+function go(t){ CURRENT=t; document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active", x.textContent===t)); render(); }
+function render(){
+  if(!ME) return;
+  const m = { "Overview":vOverview, "Projects":vProjects, "Board":vBoard, "Files":vFiles, "CRM":vCRM, "Team":vTeam, "Attendance":vAttendance,
+    "Activity":vActivity, "Meetings":vMeet, "Upcoming":vUpcoming, "AI Assistant":vAI, "Integrations":vInteg, "Settings":vSettings };
+  const scroll = window.scrollY;
+  $("view").innerHTML = (m[CURRENT] || (()=>""))();
+  if(CURRENT==="Files") wireDrop();
+  if(CURRENT==="Integrations" && S.integ.github) loadGithubPanel();
+  if(CURRENT==="AI Assistant"){ const c=$("chatBox"); if(c) c.scrollTop=c.scrollHeight; }
+  window.scrollTo(0, scroll);
+}
+
+/* ================= OVERVIEW ================= */
+function vOverview(){
+  const open = S.tasks.filter(t=>t.status!=="done");
+  if(isOwner()){
+    const inNow = S.attNow.filter(a=>a.kind==="in").length;
+    const openDeals = S.deals.filter(d=>!["won","lost"].includes(d.stage)).length;
+    return `<div class="grid stats" style="margin-bottom:16px">
+      <div class="stat"><div class="n">${S.projects.length}</div><div class="l">Projects</div></div>
+      <div class="stat"><div class="n">${openDeals}</div><div class="l">Open deals</div></div>
+      <div class="stat"><div class="n">${open.length}</div><div class="l">Open tasks</div></div>
+      <div class="stat"><div class="n">${inNow}</div><div class="l">Clocked in now</div></div></div>
+    <div class="grid cols">
+      <div class="card"><h3>All projects</h3>${S.projects.length?`<div class="tablewrap"><table><thead><tr><th>Project</th><th>Client</th><th>Cost</th><th>Team</th><th>Open tasks</th><th>Status</th></tr></thead><tbody>
+        ${S.projects.map(p=>{ const f=S.finance.find(x=>x.project_id===p.id);
+          return `<tr><td><a href="#" onclick="openProject('${p.id}');return false"><b>${esc(p.name)}</b></a></td><td>${esc(clientName(p.client_id))||'—'}</td><td>${esc(f?.cost)||'—'}</td>
+          <td>${membersOf(p.id).length}</td><td>${S.tasks.filter(t=>t.project_id===p.id && t.status!=='done').length}</td><td><span class="tag on">${esc(p.status)}</span></td></tr>`; }).join("")}
+        </tbody></table></div>`:'<p class="muted">No projects yet. Add one from the Projects tab.</p>'}</div>
+      <div class="card"><h3>Recent activity</h3>${S.activity.slice(0,8).map(a=>`<div class="file"><div class="avatar">${initials(nameOf(a.user_id))}</div><div><div class="fn">${esc(a.action)}</div><div class="fm">${esc(nameOf(a.user_id))} · ${fmtDate(a.at)}</div></div></div>`).join("")||'<p class="muted">No activity yet.</p>'}</div>
+    </div>`;
+  }
+  const mine = S.tasks.filter(t=>t.assignee===ME.id && t.status!=="done");
+  const myProj = S.projects.filter(p=>myRole(p.id));
+  const soon = S.meetings.filter(m=>new Date(m.starts_at) > Date.now()-3600e3).slice(0,4);
+  return `<div class="grid stats" style="margin-bottom:16px">
+      <div class="stat"><div class="n">${myProj.length}</div><div class="l">My projects</div></div>
+      <div class="stat"><div class="n">${mine.length}</div><div class="l">My open tasks</div></div>
+      <div class="stat"><div class="n">${S.files.filter(f=>f.owner_id===ME.id).length}</div><div class="l">My uploads</div></div>
+      <div class="stat"><div class="n">${soon.length}</div><div class="l">Upcoming meetings</div></div></div>
+    <div class="grid cols">
+      <div class="card"><h3>My open tasks <button class="ghost" onclick="go('Board')">Open board</button></h3>
+        ${mine.map(t=>`<div class="file"><span class="badge ${t.status}">${t.status==='progress'?'In progress':'To do'}</span><div><div class="fn">${esc(t.title)}</div><div class="fm">${esc(projName(t.project_id))}${t.due_date?' · due '+fmtDay(t.due_date):''}</div></div></div>`).join("")||'<p class="muted">Nothing open. Nice.</p>'}</div>
+      <div class="card"><h3>My projects</h3>${myProj.map(p=>`<div class="file"><div class="fic">${initials(p.name)}</div><div><div class="fn"><a href="#" onclick="openProject('${p.id}');return false">${esc(p.name)}</a></div><div class="fm">${esc(p.status)}</div></div><div class="acts"><span class="pill ${myRole(p.id)}">${myRole(p.id)}</span></div></div>`).join("")||'<p class="muted">You are not on any project yet.</p>'}
+        ${soon.length?`<div class="section-t">Next meetings</div>`+soon.map(m=>`<div class="fm" style="margin-bottom:6px"><b style="color:var(--ink)">${esc(m.title)}</b> · ${fmtDate(m.starts_at)}</div>`).join(""):''}</div>
+    </div>`;
+}
+
+/* ================= PROJECTS ================= */
+function vProjects(){
+  const ps = S.projects;
+  return `<div class="card" style="margin-bottom:16px"><h3>Projects ${isOwner()?`<button class="addbtn" onclick="editProject()">+ New project</button>`:''}</h3>
+    <p class="muted" style="margin:0">${isOwner()?'Add people to each project with a project role: <b>Lead</b> (manages tasks, members and meetings for that project), <b>Member</b> (works on tasks, uploads files) or <b>Viewer</b> (read only).':'You see the projects you are on. Your role on each project decides what you can do there.'}</p>
+    ${!ps.length?'<p class="muted" style="margin-top:10px">No projects yet.</p>':''}</div>
+  <div class="grid cards">
+  ${ps.map(p=>{ const r=myRole(p.id); const mem=membersOf(p.id); const f=S.finance.find(x=>x.project_id===p.id);
+    const tasks=S.tasks.filter(t=>t.project_id===p.id); const done=tasks.filter(t=>t.status==='done').length;
+    return `<div class="card"><h3>${esc(p.name)}<span class="tag on">${esc(p.status)}</span></h3>
+      ${isOwner()?`<div class="muted" style="margin-bottom:8px">Client: <b style="color:var(--ink)">${esc(clientName(p.client_id))||'—'}</b> · Cost: <b style="color:var(--ink)">${esc(f?.cost)||'—'}</b></div>`:''}
+      ${p.description?`<div class="muted" style="margin-bottom:8px">${esc(p.description)}</div>`:''}
+      <div class="chips" style="margin-bottom:10px">${mem.map(m=>`<span class="chip">${esc(nameOf(m.user_id))}<b>${m.role}</b></span>`).join("")||'<span class="muted">No members yet</span>'}</div>
+      <div class="muted">${tasks.length} tasks · ${done} done${p.due_date?' · due '+fmtDay(p.due_date):''}${p.github_repo?' · GitHub: '+esc(p.github_repo):''}</div>
+      <div class="row" style="margin-top:14px"><button class="ghost" onclick="openProject('${p.id}')">Open</button>
+        ${canManage(p.id)?`<button class="ghost" onclick="editProject('${p.id}')">Edit</button>`:''}
+        ${isOwner()?`<button class="ghost danger" onclick="deleteProject('${p.id}')">Delete</button>`:''}
+        ${r && r!=='owner'?`<span class="pill ${r}" style="margin-left:auto">You: ${r}</span>`:''}</div>
+    </div>`; }).join("")}</div>`;
+}
+
+function editProject(id){
+  const p = id ? S.projects.find(x=>x.id===id) : { name:"", status:"Active", client_id:null, description:"", github_repo:"", due_date:"" };
+  const f = id ? (S.finance.find(x=>x.project_id===id)||{}) : {};
+  openModal(`<h3>${id?'Edit':'New'} project</h3>
+    <div class="field"><label>Project name</label><input id="m_name" value="${esc(p.name)}"></div>
+    ${isOwner()?`<div class="field"><label>Client</label><select id="m_client"><option value="">— none —</option>${S.clients.map(c=>`<option value="${c.id}" ${c.id===p.client_id?'selected':''}>${esc(c.name)}</option>`).join("")}</select>
+      <div class="muted" style="margin-top:4px">Add clients in the CRM tab.</div></div>
+    <div class="field"><label>Cost (owner only)</label><input id="m_cost" value="${esc(f.cost)}" placeholder="₹8.51L"></div>`:''}
+    <div class="field"><label>Status</label><select id="m_status">${["Active","On hold","Done"].map(s=>`<option ${p.status===s?'selected':''}>${s}</option>`).join("")}</select></div>
+    <div class="field"><label>Description</label><textarea id="m_desc">${esc(p.description)}</textarea></div>
+    <div class="field"><label>Due date</label><input id="m_due" type="date" value="${esc(p.due_date||'')}"></div>
+    <div class="field"><label>GitHub repository (optional)</label><input id="m_repo" value="${esc(p.github_repo)}" placeholder="your-org/your-repo"></div>
+    <button class="btn" onclick="saveProject('${id||''}')">Save</button><div class="err" id="mErr"></div>`);
+}
+async function saveProject(id){
+  const o = { name:val("m_name"), status:val("m_status"), description:val("m_desc"), due_date:val("m_due")||null,
+    github_repo: val("m_repo").replace(/^https?:\/\/github\.com\//,"").replace(/\.git$/,"").replace(/\/$/,"") };
+  if(isOwner()) o.client_id = val("m_client") || null;
+  if(!o.name){ $("mErr").textContent="Name required."; return; }
+  let pid = id, error;
+  if(id) ({ error } = await sb.from("projects").update(o).eq("id", id));
+  else { const r = await sb.from("projects").insert(o).select().single(); error=r.error; pid=r.data?.id; }
+  if(error){ $("mErr").textContent=friendly(error); return; }
+  if(isOwner()){ const { error:e2 } = await sb.from("project_finance").upsert({ project_id:pid, cost:val("m_cost") }); if(e2) toast(friendly(e2),true); }
+  log(`${id?'Edited':'Created'} project ${o.name}`); closeModal(); await refresh();
+  if(!id) openProject(pid);
+}
+async function deleteProject(id){
+  const p=S.projects.find(x=>x.id===id);
+  if(!confirm(`Delete project "${p.name}"? Its tasks, members and file records are deleted too.`)) return;
+  const paths = S.files.filter(f=>f.project_id===id).map(f=>f.path);
+  if(paths.length) await sb.storage.from("files").remove(paths);
+  const { error } = await sb.from("projects").delete().eq("id", id);
+  if(error){ toast(friendly(error),true); return; }
+  log(`Deleted project ${p.name}`); refresh();
+}
+
+function openProject(id){
+  const p=S.projects.find(x=>x.id===id); if(!p) return;
+  const manage=canManage(id); const mem=membersOf(id);
+  const tasks=S.tasks.filter(t=>t.project_id===id); const files=S.files.filter(f=>f.project_id===id);
+  const notIn=S.profiles.filter(u=>u.active && !mem.some(m=>m.user_id===u.id));
+  openModal(`<h3>${esc(p.name)} <span class="tag on">${esc(p.status)}</span></h3>
+    ${p.description?`<p class="muted" style="margin-top:-6px">${esc(p.description)}</p>`:''}
+    <div class="grid half">
+      <div>
+        <div class="section-t">Team &amp; project roles</div>
+        <table><tbody>${mem.map(m=>`<tr><td><b>${esc(nameOf(m.user_id))}</b></td>
+          <td>${manage?`<select class="mini" onchange="setMemberRole('${id}','${m.user_id}',this.value)">${["lead","member","viewer"].map(r=>`<option ${r===m.role?'selected':''}>${r}</option>`).join("")}</select>`:`<span class="pill ${m.role}">${m.role}</span>`}</td>
+          <td>${manage?`<span class="x" onclick="removeMember('${id}','${m.user_id}')">Remove</span>`:''}</td></tr>`).join("")||'<tr><td class="muted">No members yet.</td></tr>'}</tbody></table>
+        ${manage && notIn.length?`<div class="row" style="margin-top:10px"><select class="mini" id="pm_user" style="padding:7px">${notIn.map(u=>`<option value="${u.id}">${esc(u.name||u.email)}</option>`).join("")}</select>
+          <select class="mini" id="pm_role" style="padding:7px"><option>member</option><option>lead</option><option>viewer</option></select>
+          <button class="ghost" onclick="addMember('${id}')">+ Add</button></div>`:''}
+        <div class="muted" style="margin-top:8px;font-size:11.5px">Lead: manages tasks, members and meetings · Member: moves own tasks, uploads files · Viewer: read only</div>
+        <div class="section-t">Files (${files.length})</div>
+        ${files.slice(0,8).map(fileRow).join("")||'<p class="muted">No files yet. Upload in the Files tab.</p>'}
+      </div>
+      <div>
+        <div class="section-t" style="display:flex;justify-content:space-between">Tasks (${tasks.length}) ${manage?`<a href="#" onclick="editTask(null,'${id}');return false">+ New task</a>`:''}</div>
+        ${tasks.map(t=>`<div class="file"><span class="badge ${t.status}">${{todo:'To do',progress:'In progress',done:'Done'}[t.status]}</span><div><div class="fn">${esc(t.title)}</div><div class="fm">${esc(nameOf(t.assignee))}${t.due_date?' · due '+fmtDay(t.due_date):''}</div></div></div>`).join("")||'<p class="muted">No tasks yet.</p>'}
+        ${p.github_repo?`<div class="section-t">GitHub · ${esc(p.github_repo)}</div><div id="projGh" class="muted">${S.integ.github?'Loading…':'Connect GitHub in the Integrations tab to see commits and pull requests here.'}</div>`:''}
+      </div>
+    </div>`, true);
+  if(p.github_repo && S.integ.github) loadProjectGithub(p.github_repo);
+}
+async function addMember(pid){
+  const { error } = await sb.from("project_members").insert({ project_id:pid, user_id:val("pm_user"), role:val("pm_role") });
+  if(error){ toast(friendly(error),true); return; }
+  log(`Added ${nameOf(val("pm_user"))} to ${projName(pid)} as ${val("pm_role")}`); await refresh(); openProject(pid);
+}
+async function setMemberRole(pid, uid, role){
+  const { error } = await sb.from("project_members").update({ role }).eq("project_id",pid).eq("user_id",uid);
+  if(error){ toast(friendly(error),true); return; }
+  log(`Set ${nameOf(uid)} as ${role} on ${projName(pid)}`); await refresh(); openProject(pid);
+}
+async function removeMember(pid, uid){
+  if(!confirm(`Remove ${nameOf(uid)} from this project?`)) return;
+  const { error } = await sb.from("project_members").delete().eq("project_id",pid).eq("user_id",uid);
+  if(error){ toast(friendly(error),true); return; }
+  log(`Removed ${nameOf(uid)} from ${projName(pid)}`); await refresh(); if(S.projects.some(p=>p.id===pid)) openProject(pid); else closeModal();
+}
+
+/* ================= BOARD / TASKS ================= */
+function vBoard(){
+  const cols=[["todo","To do"],["progress","In progress"],["done","Done"]];
+  let ts = S.tasks;
+  if(UI.boardProject) ts = ts.filter(t=>t.project_id===UI.boardProject);
+  if(UI.boardMine) ts = ts.filter(t=>t.assignee===ME.id);
+  const canAdd = manageableProjects().length>0;
+  return `<div class="card"><h3>Task board ${canAdd?`<button class="addbtn" onclick="editTask()">+ New task</button>`:''}</h3>
+    <div class="filters" style="margin-bottom:14px">
+      <select onchange="UI.boardProject=this.value;render()"><option value="">All my projects</option>${S.projects.map(p=>`<option value="${p.id}" ${UI.boardProject===p.id?'selected':''}>${esc(p.name)}</option>`).join("")}</select>
+      <label class="muted"><input type="checkbox" ${UI.boardMine?'checked':''} onchange="UI.boardMine=this.checked;render()"> Only my tasks</label>
+    </div>
+    <div class="board">${cols.map(([k,label])=>{ const list=ts.filter(t=>t.status===k);
+      return `<div class="col"><h4>${label}<span>${list.length}</span></h4>
+      ${list.map(t=>{ const manage=canManage(t.project_id); const move = manage || (t.assignee===ME.id && canContribute(t.project_id));
+        return `<div class="task"><div class="proj">${esc(projName(t.project_id))}</div>
+        <div class="t">${esc(t.title)}</div>${t.description?`<div class="d">${esc(t.description)}</div>`:''}
+        <div class="m"><span>${esc(nameOf(t.assignee))}${t.priority==='high'?' · <span class="prio-high">High</span>':''}${t.due_date?' · '+fmtDay(t.due_date):''}</span>
+          ${move?`<select class="mini" onchange="moveTask('${t.id}',this.value)">${cols.map(([ck,cl])=>`<option value="${ck}" ${ck===k?'selected':''}>${cl}</option>`).join("")}</select>`:`<span class="badge ${k}">${label}</span>`}</div>
+        ${manage?`<div class="m" style="margin-top:6px;justify-content:flex-end;gap:12px"><a href="#" class="act" onclick="editTask('${t.id}');return false">Edit</a><span class="x" onclick="deleteTask('${t.id}')">Delete</span></div>`:''}
+        </div>`; }).join("")||'<div class="muted" style="font-size:12px">Nothing here</div>'}
+      </div>`; }).join("")}</div>
+    <p class="muted" style="margin-top:12px">Project leads and the owner create and edit tasks. Members move their own tasks. Viewers can only look.</p></div>`;
+}
+function editTask(id, presetProject){
+  const t = id ? S.tasks.find(x=>x.id===id) : { title:"", description:"", project_id: presetProject || UI.boardProject || manageableProjects()[0]?.id, assignee:null, priority:"normal", due_date:"" };
+  const projs = manageableProjects(); if(!projs.length){ toast("You need to be lead on a project to add tasks.", true); return; }
+  openModal(`<h3>${id?'Edit':'New'} task</h3>
+    <div class="field"><label>Task title</label><input id="t_title" value="${esc(t.title)}"></div>
+    <div class="field"><label>Details</label><textarea id="t_desc">${esc(t.description)}</textarea></div>
+    <div class="field"><label>Project</label><select id="t_proj" onchange="fillAssignees()">${projs.map(p=>`<option value="${p.id}" ${p.id===t.project_id?'selected':''}>${esc(p.name)}</option>`).join("")}</select></div>
+    <div class="field"><label>Assign to (project members)</label><select id="t_owner" data-cur="${t.assignee||''}"></select></div>
+    <div class="row"><div class="field" style="flex:1"><label>Priority</label><select id="t_prio">${["low","normal","high"].map(x=>`<option ${x===t.priority?'selected':''}>${x}</option>`).join("")}</select></div>
+      <div class="field" style="flex:1"><label>Due date</label><input id="t_due" type="date" value="${esc(t.due_date||'')}"></div></div>
+    <button class="btn" onclick="saveTask('${id||''}')">${id?'Save':'Create task'}</button><div class="err" id="tErr"></div>`);
+  fillAssignees();
+}
+function fillAssignees(){
+  const sel=$("t_owner"), pid=val("t_proj"), cur=sel.dataset.cur;
+  const people = membersOf(pid).filter(m=>m.role!=="viewer").map(m=>m.user_id);
+  if(isOwner() && !people.includes(ME.id)) people.push(ME.id);
+  sel.innerHTML = `<option value="">— unassigned —</option>` + people.map(u=>`<option value="${u}" ${u===cur?'selected':''}>${esc(nameOf(u))}</option>`).join("");
+}
+async function saveTask(id){
+  const o = { title:val("t_title"), description:val("t_desc"), project_id:val("t_proj"), assignee:val("t_owner")||null, priority:val("t_prio"), due_date:val("t_due")||null };
+  if(!o.title){ $("tErr").textContent="Title required."; return; }
+  const { error } = id ? await sb.from("tasks").update(o).eq("id",id) : await sb.from("tasks").insert(o);
+  if(error){ $("tErr").textContent=friendly(error); return; }
+  log(id ? `Edited task "${o.title}"` : `Assigned "${o.title}" to ${o.assignee?nameOf(o.assignee):'nobody'} (${projName(o.project_id)})`);
+  closeModal(); refresh();
+}
+async function moveTask(id, status){
+  const t=S.tasks.find(x=>x.id===id);
+  const { error } = await sb.from("tasks").update({ status }).eq("id",id);
+  if(error){ toast(friendly(error),true); render(); return; }
+  t.status=status; log(`Moved "${t.title}" → ${status}`); render();
+}
+async function deleteTask(id){
+  const t=S.tasks.find(x=>x.id===id); if(!confirm(`Delete task "${t.title}"?`)) return;
+  const { error } = await sb.from("tasks").delete().eq("id",id);
+  if(error){ toast(friendly(error),true); return; }
+  log(`Deleted task "${t.title}"`); refresh();
+}
+
+/* ================= FILES ================= */
+function fileRow(f){
+  const mine=f.owner_id===ME.id; const canDel = mine || isOwner() || (f.project_id && canManage(f.project_id));
+  return `<div class="file"><div class="fic">${esc((f.name.split('.').pop()||'').slice(0,4).toUpperCase())}</div>
+    <div style="min-width:0"><div class="fn">${esc(f.name)}</div><div class="fm">${esc(projName(f.project_id))} · ${fmtSize(f.size)} · ${esc(nameOf(f.owner_id))} · ${fmtDate(f.created_at)}</div></div>
+    <div class="acts"><a href="#" class="act" onclick="openFile('${f.id}',false);return false">View</a><a href="#" class="act" onclick="openFile('${f.id}',true);return false">Download</a>
+    ${canDel?`<span class="x" onclick="deleteFile('${f.id}')">✕</span>`:''}</div></div>`;
+}
+function vFiles(){
+  const mine = S.files.filter(f=>f.owner_id===ME.id);
+  let proj = S.files.filter(f=>f.project_id);
+  if(UI.filesProject) proj = proj.filter(f=>f.project_id===UI.filesProject);
+  const targets = contribProjects();
+  return `<div class="grid cols">
+    <div>
+      <div class="card" style="margin-bottom:16px"><h3>My uploads <span class="muted">${mine.length} files</span></h3>
+        ${mine.map(fileRow).join("")||'<p class="muted">You have not uploaded anything yet.</p>'}</div>
+      <div class="card"><h3>Project files
+        <span class="filters"><select onchange="UI.filesProject=this.value;render()"><option value="">All my projects</option>${S.projects.map(p=>`<option value="${p.id}" ${UI.filesProject===p.id?'selected':''}>${esc(p.name)}</option>`).join("")}</select></span></h3>
+        ${proj.map(fileRow).join("")||'<p class="muted">No project files yet.</p>'}
+        ${isOwner()&&S.files.some(f=>!f.project_id&&f.owner_id!==ME.id)?`<div class="section-t">Personal files of team members</div>`+S.files.filter(f=>!f.project_id&&f.owner_id!==ME.id).map(fileRow).join(""):''}
+      </div>
+    </div>
+    <div class="card"><h3>Upload</h3>
+      <div class="field"><label>Upload to</label><select id="up_proj"><option value="">My personal files (only me${isOwner()?'':' and the owner'})</option>
+        ${targets.map(p=>`<option value="${p.id}" ${UI.filesProject===p.id?'selected':''}>${esc(p.name)} (project team)</option>`).join("")}</select></div>
+      <label class="drop" id="dropZone"><input type="file" multiple style="display:none" onchange="uploadFiles(this.files);this.value=''">📎 Click or drop files here<br><span style="font-size:11px">Up to 50 MB each</span></label>
+      <div id="upStatus" class="muted" style="margin-top:10px"></div>
+      <p class="muted" style="margin-top:12px">Files are stored securely in your Supabase storage. Project files are visible to that project's team; personal files only to you${isOwner()?'':' and the owner'}. Viewers can download but not upload.</p>
+    </div></div>`;
+}
+function wireDrop(){
+  const z=$("dropZone"); if(!z) return;
+  ["dragenter","dragover"].forEach(e=>z.addEventListener(e,ev=>{ev.preventDefault();z.classList.add("over");}));
+  ["dragleave","drop"].forEach(e=>z.addEventListener(e,ev=>{ev.preventDefault();z.classList.remove("over");}));
+  z.addEventListener("drop",ev=>{ if(ev.dataTransfer.files.length) uploadFiles(ev.dataTransfer.files); });
+}
+async function uploadFiles(list){
+  const pid = val("up_proj"); const st=$("upStatus"); let ok=0;
+  for(const f of Array.from(list)){
+    if(f.size > MAX_FILE){ toast(`${f.name} is over 50 MB.`, true); continue; }
+    st.textContent = `Uploading ${f.name}…`;
+    const safe = f.name.replace(/[^\w.\-]+/g,"_").slice(-120);
+    const uid = (crypto.randomUUID ? crypto.randomUUID() : Date.now()+"-"+Math.random().toString(36).slice(2));
+    const path = pid ? `p/${pid}/${ME.id}/${uid}-${safe}` : `u/${ME.id}/${uid}-${safe}`;
+    const up = await sb.storage.from("files").upload(path, f, { contentType: f.type || "application/octet-stream", upsert:false });
+    if(up.error){ toast(`${f.name}: ${friendly(up.error)}`, true); continue; }
+    const { error } = await sb.from("files").insert({ project_id: pid||null, name:f.name, size:f.size, mime:f.type, path });
+    if(error){ await sb.storage.from("files").remove([path]); toast(`${f.name}: ${friendly(error)}`, true); continue; }
+    ok++; log(`Uploaded ${f.name}${pid?' to '+projName(pid):''}`);
+  }
+  st.textContent = ok ? `Uploaded ${ok} file${ok>1?'s':''}.` : "";
+  UI.filesProject = pid || UI.filesProject; await refresh();
+}
+async function openFile(id, download){
+  const f=S.files.find(x=>x.id===id); if(!f) return;
+  const { data, error } = await sb.storage.from("files").createSignedUrl(f.path, 300, download ? { download: f.name } : undefined);
+  if(error){ toast(friendly(error),true); return; }
+  if(download){ const a=document.createElement("a"); a.href=data.signedUrl; a.download=f.name; document.body.appendChild(a); a.click(); a.remove(); }
+  else window.open(data.signedUrl, "_blank", "noopener");
+  log(`${download?'Downloaded':'Viewed'} ${f.name}`);
+}
+async function deleteFile(id){
+  const f=S.files.find(x=>x.id===id); if(!confirm(`Delete ${f.name}?`)) return;
+  const { error } = await sb.from("files").delete().eq("id",id);
+  if(error){ toast(friendly(error),true); return; }
+  await sb.storage.from("files").remove([f.path]);
+  log(`Deleted file ${f.name}`); refresh();
+}
+
+/* ================= CRM (owner) ================= */
+const STAGES=[["lead","Lead"],["contacted","Contacted"],["proposal","Proposal"],["won","Won"],["lost","Lost"]];
+function vCRM(){
+  return `<div class="card" style="margin-bottom:16px"><h3>Sales pipeline <button class="addbtn" onclick="editDeal()">+ New deal</button></h3>
+    <div class="board five">${STAGES.map(([k,l])=>{ const ds=S.deals.filter(d=>d.stage===k);
+      return `<div class="col"><h4>${l}<span>${ds.length}</span></h4>${ds.map(d=>`<div class="task">
+        <div class="t">${esc(d.title)}</div><div class="d">${esc(clientName(d.client_id))||'No client'}${d.value?' · '+esc(d.value):''}${d.expected?' · '+esc(d.expected):''}</div>
+        <div class="m"><select class="mini" onchange="moveDeal('${d.id}',this.value)">${STAGES.map(([sk,sl])=>`<option value="${sk}" ${sk===k?'selected':''}>${sl}</option>`).join("")}</select>
+          <span><a href="#" class="act" onclick="editDeal('${d.id}');return false">Edit</a> <span class="x" onclick="deleteRow('deals','${d.id}','deal')">✕</span></span></div>
+        ${k==='won'?`<div style="margin-top:8px"><a href="#" class="act" onclick="dealToProject('${d.id}');return false">→ Turn into project</a></div>`:''}
+      </div>`).join("")||'<div class="muted" style="font-size:12px">—</div>'}</div>`; }).join("")}</div>
+    <p class="muted" style="margin-top:10px">Developers see only the name and expected month of open deals (Upcoming tab).</p></div>
+  <div class="card"><h3>Clients <button class="addbtn" onclick="editClient()">+ New client</button></h3>
+    ${S.clients.length?`<div class="tablewrap"><table><thead><tr><th>Name</th><th>Company</th><th>Contact</th><th>Projects</th><th>Deals</th><th>Notes</th><th></th></tr></thead><tbody>
+    ${S.clients.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.company)}</td><td class="muted">${esc(c.email)}${c.phone?'<br>'+esc(c.phone):''}</td>
+      <td>${S.projects.filter(p=>p.client_id===c.id).map(p=>esc(p.name)).join(", ")||'—'}</td><td>${S.deals.filter(d=>d.client_id===c.id).length}</td>
+      <td class="muted">${esc(c.notes)}</td><td style="white-space:nowrap"><a href="#" class="act" onclick="editClient('${c.id}');return false">Edit</a> <span class="x" onclick="deleteRow('clients','${c.id}','client')">✕</span></td></tr>`).join("")}
+    </tbody></table></div>`:'<p class="muted">No clients yet.</p>'}</div>`;
+}
+function editClient(id){
+  const c = id ? S.clients.find(x=>x.id===id) : { name:"", company:"", email:"", phone:"", notes:"" };
+  openModal(`<h3>${id?'Edit':'New'} client</h3>
+    <div class="field"><label>Contact name</label><input id="c_name" value="${esc(c.name)}"></div>
+    <div class="field"><label>Company</label><input id="c_company" value="${esc(c.company)}"></div>
+    <div class="field"><label>Email</label><input id="c_email" value="${esc(c.email)}"></div>
+    <div class="field"><label>Phone</label><input id="c_phone" value="${esc(c.phone)}"></div>
+    <div class="field"><label>Notes</label><textarea id="c_notes">${esc(c.notes)}</textarea></div>
+    <button class="btn" onclick="saveClient('${id||''}')">Save</button><div class="err" id="cErr"></div>`);
+}
+async function saveClient(id){
+  const o={ name:val("c_name"), company:val("c_company"), email:val("c_email"), phone:val("c_phone"), notes:val("c_notes") };
+  if(!o.name){ $("cErr").textContent="Name required."; return; }
+  const { error } = id ? await sb.from("clients").update(o).eq("id",id) : await sb.from("clients").insert(o);
+  if(error){ $("cErr").textContent=friendly(error); return; }
+  log(`${id?'Edited':'Added'} client ${o.name}`); closeModal(); refresh();
+}
+function editDeal(id){
+  const d = id ? S.deals.find(x=>x.id===id) : { title:"", client_id:null, value:"", stage:"lead", expected:"", note:"" };
+  openModal(`<h3>${id?'Edit':'New'} deal</h3>
+    <div class="field"><label>Deal / project name</label><input id="d_title" value="${esc(d.title)}"></div>
+    <div class="field"><label>Client</label><select id="d_client"><option value="">— none —</option>${S.clients.map(c=>`<option value="${c.id}" ${c.id===d.client_id?'selected':''}>${esc(c.name)}</option>`).join("")}</select></div>
+    <div class="field"><label>Value</label><input id="d_value" value="${esc(d.value)}" placeholder="₹12L (est)"></div>
+    <div class="field"><label>Stage</label><select id="d_stage">${STAGES.map(([k,l])=>`<option value="${k}" ${k===d.stage?'selected':''}>${l}</option>`).join("")}</select></div>
+    <div class="field"><label>Expected start (month)</label><input id="d_exp" value="${esc(d.expected)}" placeholder="Sep 2026"></div>
+    <div class="field"><label>Note</label><textarea id="d_note">${esc(d.note)}</textarea></div>
+    <button class="btn" onclick="saveDeal('${id||''}')">Save</button><div class="err" id="dErr"></div>`);
+}
+async function saveDeal(id){
+  const o={ title:val("d_title"), client_id:val("d_client")||null, value:val("d_value"), stage:val("d_stage"), expected:val("d_exp"), note:val("d_note") };
+  if(!o.title){ $("dErr").textContent="Name required."; return; }
+  const { error } = id ? await sb.from("deals").update(o).eq("id",id) : await sb.from("deals").insert(o);
+  if(error){ $("dErr").textContent=friendly(error); return; }
+  log(`${id?'Edited':'Added'} deal ${o.title}`); closeModal(); refresh();
+}
+async function moveDeal(id, stage){
+  const d=S.deals.find(x=>x.id===id);
+  const { error } = await sb.from("deals").update({ stage }).eq("id",id);
+  if(error){ toast(friendly(error),true); return; }
+  log(`Deal ${d.title} → ${stage}`); refresh();
+}
+async function dealToProject(id){
+  const d=S.deals.find(x=>x.id===id);
+  const { data, error } = await sb.from("projects").insert({ name:d.title, client_id:d.client_id, description:d.note }).select().single();
+  if(error){ toast(friendly(error),true); return; }
+  await sb.from("project_finance").upsert({ project_id:data.id, cost:d.value });
+  log(`Turned deal ${d.title} into a project`); await refresh(); go("Projects"); openProject(data.id);
+}
+async function deleteRow(table, id, label){
+  if(!confirm(`Delete this ${label}?`)) return;
+  const { error } = await sb.from(table).delete().eq("id",id);
+  if(error){ toast(friendly(error),true); return; }
+  log(`Deleted ${label}`); refresh();
+}
+function vUpcoming(){
+  return `<div class="card"><h3>Upcoming projects</h3>${S.upcoming.length?`<table><thead><tr><th>Project</th><th>Expected</th></tr></thead><tbody>
+    ${S.upcoming.map(u=>`<tr><td><b>${esc(u.title)}</b></td><td><span class="tag pending">${esc(u.expected)||'TBD'}</span></td></tr>`).join("")}</tbody></table>`:'<p class="muted">No upcoming projects.</p>'}
+    <p class="muted" style="margin-top:12px">Only the project name and expected month are shown to you.</p></div>`;
+}
+
+/* ================= TEAM (owner) ================= */
+function vTeam(){
+  return `<div class="card" style="margin-bottom:16px"><h3>Team <button class="addbtn" onclick="addPerson()">+ Add person</button></h3>
+    <div class="tablewrap"><table><thead><tr><th>Name</th><th>Email</th><th>Company role</th><th>Projects (project role)</th><th>Status</th><th></th></tr></thead><tbody>
+    ${S.profiles.map(u=>{ const me=u.id===ME.id; const att=S.attNow.find(a=>a.user_id===u.id);
+      return `<tr><td><div class="row" style="gap:8px"><div class="avatar">${initials(u.name||u.email)}</div><b>${esc(u.name)}</b></div></td><td class="muted">${esc(u.email)}</td>
+      <td>${me?`<span class="pill owner">owner</span>`:`<select class="mini" onchange="setUserRole('${u.id}',this.value)">${["owner","developer","intern"].map(r=>`<option ${r===u.role?'selected':''}>${r}</option>`).join("")}</select>`}</td>
+      <td><div class="chips">${S.members.filter(m=>m.user_id===u.id).map(m=>`<span class="chip">${esc(projName(m.project_id))}<b>${m.role}</b></span>`).join("")||(u.role==='owner'?'<span class="muted">All</span>':'<span class="muted">—</span>')}</div></td>
+      <td>${u.active?(att&&att.kind==='in'?'<span class="dot in"></span>In':'<span class="dot out"></span>Out'):'<span class="pill off">disabled</span>'}</td>
+      <td style="white-space:nowrap">${me?'':`<a href="#" class="act" onclick="sendReset('${esc(u.email)}');return false">Reset password</a> &nbsp;
+        <a href="#" class="act" style="color:var(--warn)" onclick="setActive('${u.id}',${!u.active});return false">${u.active?'Disable':'Enable'}</a>`}</td></tr>`; }).join("")}
+    </tbody></table></div>
+    <p class="muted" style="margin-top:12px">Company role sets what tabs someone sees. Project roles (lead / member / viewer) are set inside each project.</p></div>
+  ${S.invites.length?`<div class="card"><h3>Waiting to create their account</h3><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead><tbody>
+    ${S.invites.map(i=>`<tr><td>${esc(i.name)}</td><td class="muted">${esc(i.email)}</td><td><span class="pill ${i.role}">${i.role}</span></td><td><span class="x" onclick="cancelInvite('${esc(i.email)}')">Cancel</span></td></tr>`).join("")}
+    </tbody></table><p class="muted" style="margin-top:10px">Tell them to open the site, click “Added by the owner? Create your account”, and use this email.</p></div>`:''}`;
+}
+function addPerson(){
+  openModal(`<h3>Add person</h3>
+    <div class="field"><label>Full name</label><input id="us_name"></div>
+    <div class="field"><label>Email</label><input id="us_email" placeholder="rohit@company.com"></div>
+    <div class="field"><label>Company role</label><select id="us_role"><option value="developer">Developer</option><option value="intern">Intern</option><option value="owner">Owner</option></select></div>
+    <div class="field"><label>Password (optional)</label><input id="us_pass" placeholder="Leave empty to let them choose their own">
+      <div class="muted" style="margin-top:4px">If you set one, the login is created now and you share it. If empty, they create their own account on the sign-in page.</div></div>
+    <button class="btn" onclick="savePerson()">Add person</button><div class="err" id="usErr"></div>`);
+}
+async function savePerson(){
+  const name=val("us_name"), email=val("us_email").toLowerCase(), role=val("us_role"), pass=val("us_pass");
+  const err=$("usErr"); err.className="err";
+  if(!name || !/^\S+@\S+\.\S+$/.test(email)){ err.textContent="Enter a name and a valid email."; return; }
+  if(S.profiles.some(p=>p.email===email)){ err.textContent="That email already has an account."; return; }
+  if(pass && pass.length<8){ err.textContent="Password must be at least 8 characters."; return; }
+  const { error } = await sb.from("invites").upsert({ email, name, role });
+  if(error){ err.textContent=friendly(error); return; }
+  if(pass){
+    const {url,key}=cfg();
+    const tmp = window.supabase.createClient(url, key, { auth:{ persistSession:false, autoRefreshToken:false, storageKey:"th_tmp_signup" } });
+    const r = await tmp.auth.signUp({ email, password:pass, options:{ data:{ name } } });
+    if(r.error){ err.textContent="Saved as invite, but creating the login failed: "+friendly(r.error)+". They can still create it themselves."; await refresh(); return; }
+    if(!r.data.session){ toast(`${name} must confirm the email Supabase just sent, then sign in.`); }
+    else toast(`Login created for ${name}. Share the email and password with them.`);
+  } else toast(`${name} added. They can now create their account on the sign-in page.`);
+  log(`Added ${role} ${name}`); closeModal(); refresh();
+}
+async function setUserRole(uid, role){
+  const { error } = await sb.from("profiles").update({ role }).eq("id",uid);
+  if(error){ toast(friendly(error),true); refresh(); return; }
+  log(`Changed ${nameOf(uid)} to ${role}`); refresh();
+}
+async function setActive(uid, active){
+  if(!active && !confirm(`Disable ${nameOf(uid)}? They will lose access to everything immediately.`)) return;
+  const { error } = await sb.from("profiles").update({ active }).eq("id",uid);
+  if(error){ toast(friendly(error),true); return; }
+  log(`${active?'Enabled':'Disabled'} ${nameOf(uid)}`); refresh();
+}
+async function sendReset(email){
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if(error){ toast(friendly(error),true); return; } toast(`Reset link sent to ${email}.`);
+}
+async function cancelInvite(email){
+  const { error } = await sb.from("invites").delete().eq("email",email);
+  if(error){ toast(friendly(error),true); return; } refresh();
+}
+
+/* ================= ATTENDANCE / ACTIVITY (owner) ================= */
+function vAttendance(){
+  return `<div class="grid half"><div class="card"><h3>Right now</h3><table><thead><tr><th>Name</th><th>Status</th><th>Since</th></tr></thead><tbody>
+    ${S.profiles.filter(u=>u.active).map(u=>{ const a=S.attNow.find(x=>x.user_id===u.id);
+      return `<tr><td><b>${esc(u.name)}</b> <span class="pill ${u.role}">${u.role}</span></td><td>${a&&a.kind==='in'?'<span class="dot in"></span>Clocked in':'<span class="dot out"></span>Not in'}</td><td class="muted">${a?fmtDate(a.at):'—'}</td></tr>`; }).join("")}
+    </tbody></table></div>
+    <div class="card"><h3>Today's log</h3>${S.attToday.map(a=>`<div class="file"><span class="dot ${a.kind==='in'?'in':'out'}"></span><div><div class="fn">${esc(nameOf(a.user_id))} clocked ${a.kind}</div><div class="fm">${fmtDate(a.at)}</div></div></div>`).join("")||'<p class="muted">No clock-ins today.</p>'}</div></div>`;
+}
+function vActivity(){
+  return `<div class="card"><h3>Activity log — all users <span class="muted">last 200</span></h3><div class="tablewrap"><table><thead><tr><th>User</th><th>Action</th><th>Time</th></tr></thead><tbody>
+    ${S.activity.map(a=>`<tr><td><b>${esc(nameOf(a.user_id))}</b></td><td>${esc(a.action)}</td><td class="muted" style="white-space:nowrap">${fmtDate(a.at)}</td></tr>`).join("")||'<tr><td colspan="3" class="muted">No activity yet.</td></tr>'}
+    </tbody></table></div></div>`;
+}
+
+/* ================= MEETINGS ================= */
+function vMeet(){
+  const canAdd = isOwner() || manageableProjects().length>0;
+  const list = S.meetings.filter(m=>new Date(m.starts_at) > Date.now()-3*3600e3);
+  const groups = {}; list.forEach(m=>{ const k=new Date(m.starts_at).toDateString(); (groups[k]=groups[k]||[]).push(m); });
+  const label = k => { const d=new Date(k), t=new Date(); t.setHours(0,0,0,0); const diff=Math.round((d-t)/864e5);
+    return diff===0?"Today":diff===1?"Tomorrow":d.toLocaleDateString('en-IN',{weekday:'long',day:'2-digit',month:'short'}); };
+  return `<div class="card"><h3>Meetings ${canAdd?`<button class="addbtn" onclick="editMeeting()">+ Schedule</button>`:''}</h3>
+    ${Object.keys(groups).map(k=>`<div class="section-t">${label(k)}</div>${groups[k].map(m=>{ const del = isOwner() || (m.project_id && canManage(m.project_id));
+      return `<div class="mtg"><div class="time">${new Date(m.starts_at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div>
+        <div><div style="font-size:13px;font-weight:600">${esc(m.title)}</div><div class="muted">${esc(m.who)||''}${m.project_id?' · '+esc(projName(m.project_id)):''}</div></div>
+        ${m.link?`<a class="jn" href="${esc(m.link)}" target="_blank" rel="noopener">Join</a>`:'<span class="muted" style="margin-left:auto">No link</span>'}
+        ${del?`<span class="x" onclick="deleteRow('meetings','${m.id}','meeting')">✕</span>`:''}</div>`; }).join("")}`).join("")||'<p class="muted">No upcoming meetings.</p>'}
+  </div>`;
+}
+function editMeeting(){
+  const d=new Date(Date.now()+3600e3); d.setMinutes(0,0,0); const local=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);
+  const projs = isOwner()?S.projects:manageableProjects();
+  openModal(`<h3>Schedule meeting</h3>
+    <div class="field"><label>Title</label><input id="mt_title"></div>
+    <div class="field"><label>Date &amp; time</label><input id="mt_time" type="datetime-local" value="${local}"></div>
+    <div class="field"><label>Project</label><select id="mt_proj">${isOwner()?'<option value="">Whole team</option>':''}${projs.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></div>
+    <div class="field"><label>Who</label><input id="mt_who" placeholder="All team"></div>
+    <div class="field"><label>Meeting link (Meet/Zoom)</label><input id="mt_link" placeholder="https://meet.google.com/..."></div>
+    <button class="btn" onclick="saveMeeting()">Save</button><div class="err" id="mtErr"></div>`);
+}
+async function saveMeeting(){
+  const o={ title:val("mt_title"), starts_at: val("mt_time") ? new Date(val("mt_time")).toISOString() : null, who:val("mt_who"), link:val("mt_link"), project_id:val("mt_proj")||null };
+  if(!o.title || !o.starts_at){ $("mtErr").textContent="Title and time required."; return; }
+  if(o.link && !/^https?:\/\//i.test(o.link)) o.link = "https://"+o.link;
+  const { error } = await sb.from("meetings").insert(o);
+  if(error){ $("mtErr").textContent=friendly(error); return; }
+  log(`Scheduled ${o.title}`); closeModal(); refresh();
+}
+
+/* ================= INTEGRATIONS ================= */
+const PROVIDERS = {
+  github:  { name:"GitHub", color:"#111318", letter:"GH", note:"See your repos, recent commits and open pull requests, and link a repo to each project.",
+    help:`Create a token at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Settings → Developer settings → Fine-grained tokens</a>. Give it access to the repositories you want and <b>read-only</b> permission for Contents, Metadata and Pull requests.`, ph:"github_pat_…" },
+  claude:  { name:"Claude (Anthropic)", color:"#c96442", letter:"AI", note:"Use Claude in the AI Assistant tab: summaries, status updates, client emails.",
+    help:`Create an API key at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com → API keys</a>. Usage is billed to that Anthropic account.`, ph:"sk-ant-…" },
+  chatgpt: { name:"ChatGPT (OpenAI)", color:"#10a37f", letter:"GPT", note:"Use ChatGPT models in the AI Assistant tab.",
+    help:`Create an API key at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com → API keys</a>. Usage is billed to that OpenAI account (this is separate from a ChatGPT Plus subscription).`, ph:"sk-…" }
+};
+function vInteg(){
+  return `<div class="grid cols"><div class="card"><h3>My connected tools</h3>
+    ${Object.entries(PROVIDERS).map(([k,p])=>{ const c=S.integ[k];
+      return `<div class="integ"><div class="ic" style="background:${p.color}">${p.letter}</div>
+      <div style="min-width:0"><div style="font-weight:600;font-size:13.5px">${p.name} ${c?`<span class="tag on">Connected${c.settings?.login?' as '+esc(c.settings.login):''}</span>`:''}</div>
+        <div class="muted">${p.note}</div>
+        ${c && (k==='claude'||k==='chatgpt')?`<div class="row" style="margin-top:6px"><span class="muted">Model:</span><select class="mini" onchange="setModel('${k}',this.value)">${(c.settings?.models||[c.settings?.model]).filter(Boolean).map(m=>`<option ${m===c.settings?.model?'selected':''}>${esc(m)}</option>`).join("")}</select></div>`:''}</div>
+      ${c?`<button class="connect done" onclick="disconnect('${k}')">Disconnect</button>`:`<button class="connect" onclick="connectTool('${k}')">Connect</button>`}</div>`; }).join("")}
+    <p class="muted" style="margin-top:12px">Each person connects their own accounts. Your tokens are stored in your private row in the database; nobody else on the team, including the owner, can read them. Calls go straight from your browser to GitHub, Anthropic or OpenAI.</p></div>
+    <div class="card"><h3>GitHub</h3><div id="ghPanel">${S.integ.github?'<p class="muted">Loading…</p>':'<p class="muted">Connect GitHub to see your repositories, commits and pull requests. Then add a repo to a project (Edit project) to see its activity inside the project.</p>'}</div></div></div>`;
+}
+function connectTool(k){
+  const p=PROVIDERS[k];
+  openModal(`<h3>Connect ${p.name}</h3><p class="muted" style="line-height:1.6">${p.help}</p>
+    <div class="field"><label>${k==='github'?'Personal access token':'API key'}</label><input id="in_token" type="password" placeholder="${p.ph}" autocomplete="off"></div>
+    <button class="btn" id="in_btn" onclick="saveTool('${k}')">Check &amp; connect</button><div class="err" id="inErr"></div>`);
+}
+async function verifyTool(k, token){
+  if(k==="github"){
+    const r = await fetch("https://api.github.com/user", { headers:{ Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json" } });
+    if(!r.ok) throw new Error("GitHub rejected this token ("+r.status+").");
+    const u = await r.json(); return { login:u.login };
+  }
+  if(k==="claude"){
+    const client = await claudeClient(token);
+    const page = await client.models.list({ limit: 100 });
+    const ids = page.data.map(m=>m.id);
+    const model = ids.includes("claude-opus-5-5") ? "claude-opus-5-5" : ids[0];
+    return { model, models: ids };
+  }
+  if(k==="chatgpt"){
+    const r = await fetch("https://api.openai.com/v1/models", { headers:{ Authorization:`Bearer ${token}` } });
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error?.message || "OpenAI rejected this key ("+r.status+").");
+    const ids = (j.data||[]).map(m=>m.id).filter(id=>/^(gpt-|o\d|chatgpt)/.test(id) && !/(audio|realtime|tts|transcribe|image|search|embedding|instruct)/.test(id)).sort().reverse();
+    if(!ids.length) throw new Error("This key has no chat models available.");
+    const model = ids.find(id=>/^gpt-\d/.test(id)) || ids[0];
+    return { model, models: ids };
+  }
+}
+async function saveTool(k){
+  const token=val("in_token"); const err=$("inErr"); if(!token){ err.textContent="Paste the token first."; return; }
+  $("in_btn").disabled=true; err.className="muted"; err.textContent="Checking…";
+  try{
+    const settings = await verifyTool(k, token);
+    const { error } = await sb.from("user_integrations").upsert({ user_id:ME.id, provider:k, token, settings, updated_at:new Date().toISOString() });
+    if(error) throw error;
+    log(`Connected ${PROVIDERS[k].name}`); closeModal(); toast(`${PROVIDERS[k].name} connected.`); refresh();
+  }catch(e){ err.className="err"; err.textContent=friendly(e); $("in_btn").disabled=false; }
+}
+async function disconnect(k){
+  if(!confirm(`Disconnect ${PROVIDERS[k].name}? Your saved token is deleted from Team Hub.`)) return;
+  const { error } = await sb.from("user_integrations").delete().eq("user_id",ME.id).eq("provider",k);
+  if(error){ toast(friendly(error),true); return; }
+  log(`Disconnected ${PROVIDERS[k].name}`); refresh();
+}
+async function setModel(k, model){
+  const c=S.integ[k]; const settings={ ...c.settings, model };
+  const { error } = await sb.from("user_integrations").update({ settings }).eq("user_id",ME.id).eq("provider",k);
+  if(error){ toast(friendly(error),true); return; } c.settings=settings; toast("Model saved.");
+}
+
+async function gh(path){
+  const r = await fetch("https://api.github.com"+path, { headers:{ Authorization:`Bearer ${S.integ.github.token}`, Accept:"application/vnd.github+json" } });
+  if(!r.ok) throw new Error(r.status===404 ? "Not found, or your token has no access to it." : "GitHub error "+r.status);
+  return r.json();
+}
+function ghCommitRow(c){ return `<div class="file"><div class="fic">✓</div><div style="min-width:0"><div class="fn"><a href="${esc(c.html_url)}" target="_blank" rel="noopener">${esc((c.commit.message||'').split('\n')[0])}</a></div><div class="fm">${esc(c.commit.author?.name)} · ${fmtDate(c.commit.author?.date)}</div></div></div>`; }
+function ghPrRow(p){ return `<div class="file"><div class="fic" style="background:var(--violet-soft);color:var(--violet)">PR</div><div style="min-width:0"><div class="fn"><a href="${esc(p.html_url)}" target="_blank" rel="noopener">#${p.number} ${esc(p.title)}</a></div><div class="fm">${esc(p.user?.login)} · ${fmtDate(p.created_at)}</div></div></div>`; }
+async function loadGithubPanel(){
+  const el=$("ghPanel"); if(!el) return;
+  try{
+    const repos = await gh("/user/repos?sort=updated&per_page=20");
+    if(!UI.ghRepo && repos[0]) UI.ghRepo = repos[0].full_name;
+    el.innerHTML = `<div class="filters" style="margin-bottom:10px"><select onchange="UI.ghRepo=this.value;loadGithubRepo()">${repos.map(r=>`<option ${r.full_name===UI.ghRepo?'selected':''}>${esc(r.full_name)}</option>`).join("")}</select></div><div id="ghRepo" class="muted">Loading…</div>`;
+    if(repos.length) loadGithubRepo(); else $("ghRepo").textContent="No repositories visible to this token.";
+  }catch(e){ el.innerHTML=`<p class="err">${esc(friendly(e))}</p>`; }
+}
+async function loadGithubRepo(){
+  const el=$("ghRepo"); if(!el||!UI.ghRepo) return; el.textContent="Loading…";
+  try{
+    const [commits, prs] = await Promise.all([ gh(`/repos/${UI.ghRepo}/commits?per_page=6`), gh(`/repos/${UI.ghRepo}/pulls?state=open&per_page=5`) ]);
+    el.innerHTML = `<div class="section-t" style="margin-top:0">Recent commits</div>${commits.map(ghCommitRow).join("")||'<p class="muted">None</p>'}<div class="section-t">Open pull requests</div>${prs.map(ghPrRow).join("")||'<p class="muted">None</p>'}`;
+  }catch(e){ el.innerHTML=`<p class="err">${esc(friendly(e))}</p>`; }
+}
+async function loadProjectGithub(repo){
+  const el=$("projGh"); if(!el) return;
+  try{
+    const [commits, prs] = await Promise.all([ gh(`/repos/${repo}/commits?per_page=5`), gh(`/repos/${repo}/pulls?state=open&per_page=5`) ]);
+    el.innerHTML = commits.map(ghCommitRow).join("") + (prs.length?`<div class="fm" style="margin:8px 0 2px;font-weight:700">Open PRs</div>`+prs.map(ghPrRow).join(""):'');
+  }catch(e){ el.innerHTML=`<span class="err">${esc(friendly(e))}</span>`; }
+}
+
+/* ================= AI ASSISTANT ================= */
+let _Anthropic=null;
+async function claudeClient(key){
+  if(!_Anthropic){ const mod = await import(ANTHROPIC_SDK_URL); _Anthropic = mod.default || mod.Anthropic; }
+  return new _Anthropic({ apiKey:key, dangerouslyAllowBrowser:true });
+}
+const FALLBACK_MODELS = ["claude-opus-5-5","claude-opus-5","claude-sonnet-5-5","claude-fable-5-2","claude-fable-5-1"];
+async function askClaude(system, history){
+  const c=S.integ.claude; const client=await claudeClient(c.token); const model=c.settings?.model||"claude-opus-5-5";
+  const req = { model, max_tokens:16000, system, output_config:{ effort:"low" },
+    messages: history.map(m=>({ role:m.role, content:m.text })) };
+  if(FALLBACK_MODELS.includes(model)){ req.betas=["server-side-fallback-2026-07-01"]; req.fallbacks="default"; }
+  const msg = await client.beta.messages.stream(req).finalMessage();
+  if(msg.stop_reason==="refusal") throw new Error("Claude declined to answer this request. Try rephrasing it.");
+  const text = msg.content.filter(b=>b.type==="text").map(b=>b.text).join("").trim();
+  return text + (msg.stop_reason==="max_tokens" ? "\n\n(Answer was cut off — ask it to continue.)" : "");
+}
+async function askChatGPT(system, history){
+  const c=S.integ.chatgpt;
+  const r = await fetch("https://api.openai.com/v1/responses", { method:"POST",
+    headers:{ "Content-Type":"application/json", Authorization:`Bearer ${c.token}` },
+    body: JSON.stringify({ model:c.settings?.model, instructions:system, input: history.map(m=>({ role:m.role, content:m.text })) }) });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error?.message || "OpenAI error "+r.status);
+  if(typeof j.output_text==="string" && j.output_text) return j.output_text;
+  return (j.output||[]).filter(o=>o.type==="message").flatMap(o=>o.content||[]).filter(c=>c.type==="output_text").map(c=>c.text).join("\n").trim();
+}
+function aiContext(){
+  const lines=[];
+  lines.push(`Today is ${new Date().toDateString()}. The user is ${ME.name} (company role: ${ME.role}).`);
+  lines.push(`\nProjects the user can see:`);
+  S.projects.forEach(p=>lines.push(`- ${p.name} [${p.status}]${p.due_date?' due '+p.due_date:''}; user's role: ${myRole(p.id)}; team: ${membersOf(p.id).map(m=>nameOf(m.user_id)+' ('+m.role+')').join(', ')||'none'}${isOwner()&&p.client_id?'; client: '+clientName(p.client_id):''}`));
+  lines.push(`\nTasks (title | project | assignee | status | priority | due):`);
+  S.tasks.slice(0,200).forEach(t=>lines.push(`- ${t.title} | ${projName(t.project_id)} | ${nameOf(t.assignee)} | ${t.status} | ${t.priority} | ${t.due_date||'-'}`));
+  if(isOwner()){
+    lines.push(`\nSales pipeline:`); S.deals.forEach(d=>lines.push(`- ${d.title} | ${clientName(d.client_id)||'-'} | ${d.stage} | ${d.value||'-'} | expected ${d.expected||'-'}`));
+    lines.push(`\nClients:`); S.clients.forEach(c=>lines.push(`- ${c.name}${c.company?' ('+c.company+')':''}${c.email?' '+c.email:''}`));
+  }
+  const up=S.meetings.filter(m=>new Date(m.starts_at)>Date.now()).slice(0,10);
+  if(up.length){ lines.push(`\nUpcoming meetings:`); up.forEach(m=>lines.push(`- ${m.title} at ${new Date(m.starts_at).toLocaleString('en-IN')}`)); }
+  return `You are the assistant built into Team Hub, a small company's project, task and client tool. Help the user with their work: summaries, plans, status updates, emails to clients, code questions. Be concise and practical. Use plain text with simple lists, no markdown tables. Use the team data below when it is relevant, and don't invent tasks or numbers that aren't in it.\n\n=== TEAM DATA ===\n${lines.join("\n")}`;
+}
+function vAI(){
+  const connected = ["claude","chatgpt"].filter(k=>S.integ[k]);
+  if(!connected.length) return `<div class="card"><h3>AI Assistant</h3><p class="muted">Connect Claude or ChatGPT in the <a href="#" onclick="go('Integrations');return false">Integrations</a> tab to use the assistant. It can read the projects and tasks you can see and help you write status updates, plan work, or draft client emails.</p></div>`;
+  if(!connected.includes(UI.aiProvider)) UI.aiProvider = connected[0];
+  const quick = ["Summarize my open tasks and what to do first", "Write a short status update for each of my projects", "What is overdue or at risk?", isOwner()?"Draft a polite follow-up email to a client about a proposal":"Help me plan my day"];
+  return `<div class="card"><h3>AI Assistant
+      <span class="filters"><select onchange="UI.aiProvider=this.value;render()">${connected.map(k=>`<option value="${k}" ${k===UI.aiProvider?'selected':''}>${PROVIDERS[k].name} · ${esc(S.integ[k].settings?.model||'')}</option>`).join("")}</select>
+      ${UI.aiHistory.length?`<button class="ghost" onclick="UI.aiHistory=[];render()">New chat</button>`:''}</span></h3>
+    <div class="quick">${quick.map(q=>`<button onclick="askAI(${esc(JSON.stringify(q))})">${esc(q)}</button>`).join("")}</div>
+    <div class="chat" id="chatBox">${UI.aiHistory.map(m=>`<div class="bubble ${m.role==='user'?'user':m.error?'err':'assistant'}">${esc(m.text)}</div>`).join("")||'<p class="muted">Ask anything. The assistant sees the projects, tasks and meetings you can see in Team Hub.</p>'}</div>
+    <div class="chatbar"><textarea id="aiIn" placeholder="Ask about your projects, or ask for a draft…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();askAI();}"></textarea><button class="addbtn" id="aiBtn" onclick="askAI()">Send</button></div>
+    <p class="muted" style="margin-top:8px;font-size:11.5px">Uses your own ${esc(PROVIDERS[UI.aiProvider].name)} key; usage is billed to your account with them.</p></div>`;
+}
+async function askAI(preset){
+  const text = preset || val("aiIn"); if(!text) return;
+  UI.aiHistory.push({ role:"user", text }); UI.aiHistory.push({ role:"assistant", text:"Thinking…", pending:true }); render();
+  const hist = UI.aiHistory.filter(m=>!m.pending && !m.error);
+  try{
+    const answer = UI.aiProvider==="claude" ? await askClaude(aiContext(), hist) : await askChatGPT(aiContext(), hist);
+    UI.aiHistory[UI.aiHistory.length-1] = { role:"assistant", text: answer || "(empty answer)" };
+  }catch(e){ UI.aiHistory[UI.aiHistory.length-1] = { role:"assistant", error:true, text:"Error: "+friendly(e) }; }
+  if(CURRENT==="AI Assistant") render();
+}
+
+/* ================= SETTINGS ================= */
+function vSettings(){
+  return `<div class="grid half"><div class="card"><h3>My profile</h3>
+      <div class="field"><label>Name</label><input id="st_name" value="${esc(ME.name)}"></div>
+      <button class="ghost" onclick="saveMyName()">Save name</button>
+      <div class="section-t">Change password</div>
+      <div class="field"><label>New password</label><input id="st_pass" type="password" autocomplete="new-password"></div>
+      <button class="ghost" onclick="saveMyPass()">Change password</button></div>
+    ${isOwner()?`<div class="card"><h3>Import from the old Team Hub</h3>
+      <p class="muted" style="line-height:1.6">Copies projects, clients, costs, upcoming projects, tasks and meetings from your old jsonbin store. <b>Add your team in the Team tab first</b> so tasks and project members can be matched by name. Run it once.</p>
+      <div class="field"><label>Old bin ID</label><input id="imp_bin" placeholder="6a7b14db…"></div>
+      <div class="field"><label>Old Master Key</label><input id="imp_key" type="password" placeholder="$2a$10$…"></div>
+      <button class="ghost" id="impBtn" onclick="importOld()">Import</button><div id="impOut" class="muted" style="margin-top:10px;white-space:pre-wrap"></div></div>`:''}
+  </div>`;
+}
+async function saveMyName(){ const name=val("st_name"); if(!name) return;
+  const { error } = await sb.from("profiles").update({ name }).eq("id",ME.id);
+  if(error){ toast(friendly(error),true); return; } toast("Name saved."); await refresh(); $("uname").textContent=ME.name; $("avatar").textContent=initials(ME.name); }
+async function saveMyPass(){ const p=$("st_pass").value; if(p.length<8){ toast("Use at least 8 characters.",true); return; }
+  const { error } = await sb.auth.updateUser({ password:p }); if(error){ toast(friendly(error),true); return; } $("st_pass").value=""; toast("Password changed."); }
+
+async function importOld(){
+  const out=$("impOut"); const id=val("imp_bin"), key=$("imp_key").value.trim();
+  if(!id||!key){ out.textContent="Enter both values."; return; }
+  if(!confirm("Import now? Running it twice creates duplicates.")) return;
+  $("impBtn").disabled=true; out.textContent="Reading old data…";
+  const notes=[];
+  try{
+    const r = await fetch(`https://api.jsonbin.io/v3/b/${encodeURIComponent(id)}/latest`, { headers:{ "X-Master-Key":key } });
+    if(!r.ok) throw new Error("Could not read the old bin ("+r.status+").");
+    const rec = (await r.json()).record || {};
+    const byName = n => S.profiles.find(p=>(p.name||"").toLowerCase()===String(n||"").trim().toLowerCase());
+    const must = x => { if(x.error) throw x.error; return x.data; };
+    const clientIds = {};
+    const clientNames = [...new Set([...(rec.projects||[]),...(rec.upcoming||[])].map(p=>(p.client||"").trim()).filter(Boolean))];
+    for(const n of clientNames){ const c = must(await sb.from("clients").insert({ name:n }).select().single()); clientIds[n]=c.id; }
+    const projIds = {}; const missing = new Set();
+    for(const p of rec.projects||[]){
+      const np = must(await sb.from("projects").insert({ name:p.name, status:["Active","On hold","Done"].includes(p.status)?p.status:"Active", client_id:clientIds[(p.client||"").trim()]||null,
+        description:(p.docs&&p.docs.length)?"Documents: "+p.docs.join(", "):"" }).select().single());
+      projIds[p.name]=np.id;
+      if(p.cost) must(await sb.from("project_finance").upsert({ project_id:np.id, cost:p.cost }));
+      for(const n of p.team||[]){ const u=byName(n); if(u) must(await sb.from("project_members").upsert({ project_id:np.id, user_id:u.id, role:"member" })); else missing.add(n); }
+    }
+    for(const u of rec.upcoming||[]) must(await sb.from("deals").insert({ title:u.name, client_id:clientIds[(u.client||"").trim()]||null, value:u.cost||"", expected:u.expected||"", note:u.note||"", stage:"lead" }));
+    let general=null;
+    for(const t of rec.tasks||[]){
+      let pid = projIds[t.project];
+      if(!pid){ if(!general){ general = must(await sb.from("projects").insert({ name:"General" }).select().single()).id; } pid=general; }
+      const u = byName(t.owner); if(!u && t.owner) missing.add(t.owner);
+      must(await sb.from("tasks").insert({ project_id:pid, title:t.title, assignee:u?.id||null, status:["todo","progress","done"].includes(t.status)?t.status:"todo" }));
+    }
+    for(const m of rec.meetings||[]){
+      const d=new Date(); if(m.day==="Tomorrow") d.setDate(d.getDate()+1);
+      const [h,mi] = String(m.time||"10:00").split(":").map(Number); d.setHours(isNaN(h)?10:h, isNaN(mi)?0:mi, 0, 0);
+      must(await sb.from("meetings").insert({ title:m.title, starts_at:d.toISOString(), who:m.who||"", link:m.link||"" }));
+    }
+    notes.push(`Imported ${(rec.projects||[]).length} projects, ${clientNames.length} clients, ${(rec.upcoming||[]).length} upcoming deals, ${(rec.tasks||[]).length} tasks, ${(rec.meetings||[]).length} meetings.`);
+    if(missing.size) notes.push(`These names had no matching person, so they were not added to projects/tasks: ${[...missing].join(", ")}. Add them in Team, then add them to projects by hand.`);
+    notes.push("Old files were never uploaded in the old app (only names were saved), so ask people to upload them again in Files.");
+    notes.push("Now regenerate your jsonbin Master Key (it was public inside the old page).");
+    log("Imported data from old Team Hub"); await refresh(); out.textContent=notes.join("\n\n");
+  }catch(e){ out.textContent="Import stopped: "+friendly(e)+(notes.length?"\n"+notes.join("\n"):""); }
+  finally{ const b=$("impBtn"); if(b) b.disabled=false; }
+}
+
+boot();
+</script>
+</body>
+</html>
